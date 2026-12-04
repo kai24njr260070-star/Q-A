@@ -1,0 +1,23 @@
+{
+  "name": "q-a",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "シンプルなアンケートサイト（Cloudflare Workers + D1）",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply q-a --local",
+    "db:migrate:remote": "wrangler d1 migrations apply q-a --remote",
+    "check": "node --check src/worker.js && node --check public/assets/app.js && node --check public/assets/admin.js && node --check public/assets/login.js"
+  },
+  "dependencies": {
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "wrangler": "^4.170.0"
+  }
+}

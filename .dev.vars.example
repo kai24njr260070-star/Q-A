@@ -1,0 +1,4 @@
+# ローカル開発用（このファイルをコピーして .dev.vars を作成）
+# .dev.vars は絶対に Git にコミットしないでください。
+ADMIN_PASSWORD=change-me-to-a-strong-password
+SESSION_SECRET=change-me-to-a-long-random-string
