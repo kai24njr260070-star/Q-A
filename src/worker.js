@@ -1009,6 +1009,39 @@ app.put("/api/admin/questions", requireAdmin, async (c) => {
   return c.json({ ok: true, questions });
 });
 
+/*
+ * 質問をすべて削除する。誤操作を防ぐため、ログインに加えて
+ * 管理者パスワードの再入力が必要。
+ */
+app.post("/api/admin/questions/delete-all", requireAdmin, async (c) => {
+  const env = c.env;
+  if (!env.ADMIN_PASSWORD) {
+    return jsonError(c, 503, "管理者パスワードが設定されていません。");
+  }
+
+  const body = await readJson(c);
+  const password = body?.password;
+  if (typeof password !== "string" || password.length === 0) {
+    return jsonError(c, 400, "パスワードを入力してください。");
+  }
+
+  if (!(await passwordsMatch(password, env.ADMIN_PASSWORD))) {
+    /* 401 はログイン画面へ飛ばされるため、ここでは 403 を返す */
+    return jsonError(c, 403, "パスワードが正しくありません。");
+  }
+
+  /* 行を残して空配列にしておく（行を消すと初期質問が再登録されてしまう） */
+  await env.DB.prepare(
+    `INSERT INTO config (key, value, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+  )
+    .bind(QUESTIONS_KEY, "[]", nowIso())
+    .run();
+
+  return c.json({ ok: true, questions: [] });
+});
+
 app.get("/api/admin/stats", requireAdmin, async (c) => {
   const db = c.env.DB;
 

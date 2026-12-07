@@ -2875,3 +2875,84 @@ select:focus-visible,
     transition-duration: 0.001ms !important;
   }
 }
+
+/* 質問の一括削除（危険操作） */
+
+.btn-danger {
+  border-color: #f2d2d2;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn[hidden] {
+  display: none;
+}
+
+.danger-zone {
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid #f2d2d2;
+  border-radius: 14px;
+  background: #fff8f8;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.danger-zone-copy strong {
+  display: block;
+  font-size: 14px;
+  color: var(--danger);
+}
+
+.danger-zone-copy p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.danger-zone-form {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px dashed #f2d2d2;
+}
+
+.danger-zone-form[hidden] {
+  display: none;
+}
+
+.danger-zone-form label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.danger-zone-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.danger-zone-form input:focus {
+  outline: none;
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgba(217, 74, 74, 0.12);
+}
+
+.danger-zone-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}

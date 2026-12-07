@@ -2875,6 +2875,26 @@ app.put("/api/admin/questions", requireAdmin, async (c) => {
   ).bind(QUESTIONS_KEY, JSON.stringify(questions), nowIso()).run();
   return c.json({ ok: true, questions });
 });
+app.post("/api/admin/questions/delete-all", requireAdmin, async (c) => {
+  const env = c.env;
+  if (!env.ADMIN_PASSWORD) {
+    return jsonError(c, 503, "\u7BA1\u7406\u8005\u30D1\u30B9\u30EF\u30FC\u30C9\u304C\u8A2D\u5B9A\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002");
+  }
+  const body = await readJson(c);
+  const password = body?.password;
+  if (typeof password !== "string" || password.length === 0) {
+    return jsonError(c, 400, "\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
+  }
+  if (!await passwordsMatch(password, env.ADMIN_PASSWORD)) {
+    return jsonError(c, 403, "\u30D1\u30B9\u30EF\u30FC\u30C9\u304C\u6B63\u3057\u304F\u3042\u308A\u307E\u305B\u3093\u3002");
+  }
+  await env.DB.prepare(
+    `INSERT INTO config (key, value, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  ).bind(QUESTIONS_KEY, "[]", nowIso()).run();
+  return c.json({ ok: true, questions: [] });
+});
 app.get("/api/admin/stats", requireAdmin, async (c) => {
   const db = c.env.DB;
   const [questions, countResult, totals, answerTotals, entryResult] = await Promise.all([

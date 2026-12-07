@@ -8,7 +8,7 @@
     <title>回答集計 | N RADIO アンケート管理</title>
     <link rel="icon" href="/assets/n-radio-logo-64.png" type="image/png" />
     <link rel="apple-touch-icon" href="/assets/n-radio-logo-192.png" />
-    <link rel="stylesheet" href="/assets/styles.css?v=20261204b" />
+    <link rel="stylesheet" href="/assets/styles.css?v=20261207f" />
   </head>
   <body class="admin-page">
     <header class="admin-header">
@@ -196,11 +196,41 @@
             「公開する」のチェックを外すと、回答者には表示されない下書きとして保存できます。
           </p>
         </div>
+
+        <div class="danger-zone">
+          <div class="danger-zone-copy">
+            <strong>すべての質問を削除</strong>
+            <p>登録されている質問をすべて削除します。元に戻せません。</p>
+          </div>
+
+          <button class="btn btn-danger btn-small" id="delete-all-open" type="button">
+            すべての質問を削除
+          </button>
+
+          <form class="danger-zone-form" id="delete-all-form" hidden>
+            <label for="delete-all-password">確認のため管理者パスワードを入力してください</label>
+            <input
+              type="password"
+              id="delete-all-password"
+              autocomplete="current-password"
+              placeholder="管理者パスワード"
+            />
+            <p class="form-error" id="delete-all-error" role="alert" hidden></p>
+            <div class="danger-zone-actions">
+              <button class="btn btn-ghost btn-small" id="delete-all-cancel" type="button">
+                キャンセル
+              </button>
+              <button class="btn btn-danger btn-small" id="delete-all-submit" type="submit">
+                削除する
+              </button>
+            </div>
+          </form>
+        </div>
       </section>
     </main>
 
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-    <script src="/assets/admin.js?v=20261207c" type="module"></script>
+    <script src="/assets/admin.js?v=20261207d" type="module"></script>
   </body>
 </html>

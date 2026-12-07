@@ -23,6 +23,12 @@ const el = {
   saveState: document.getElementById("save-state"),
   questionsEditor: document.getElementById("questions-editor"),
   addQuestion: document.getElementById("add-question"),
+  deleteAllOpen: document.getElementById("delete-all-open"),
+  deleteAllForm: document.getElementById("delete-all-form"),
+  deleteAllPassword: document.getElementById("delete-all-password"),
+  deleteAllError: document.getElementById("delete-all-error"),
+  deleteAllCancel: document.getElementById("delete-all-cancel"),
+  deleteAllSubmit: document.getElementById("delete-all-submit"),
 };
 
 const state = {
@@ -211,6 +217,65 @@ function bindEvents() {
       const last = cards[cards.length - 1];
       last?.querySelector('[data-field="text"]')?.focus();
     });
+  });
+
+  el.deleteAllOpen?.addEventListener("click", () => {
+    el.deleteAllForm.hidden = false;
+    el.deleteAllOpen.hidden = true;
+    el.deleteAllError.hidden = true;
+    el.deleteAllError.textContent = "";
+    el.deleteAllPassword.value = "";
+    el.deleteAllPassword.focus();
+  });
+
+  el.deleteAllCancel?.addEventListener("click", closeDeleteAllForm);
+
+  el.deleteAllForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const password = el.deleteAllPassword.value;
+    if (!password) {
+      showDeleteAllError("パスワードを入力してください。");
+      el.deleteAllPassword.focus();
+      return;
+    }
+
+    if (
+      state.dirty &&
+      !window.confirm(
+        "保存されていない変更は破棄されます。すべての質問を削除しますか？",
+      )
+    ) {
+      return;
+    }
+
+    el.deleteAllSubmit.disabled = true;
+    el.deleteAllCancel.disabled = true;
+    el.deleteAllSubmit.textContent = "削除中...";
+
+    try {
+      await api("/api/admin/questions/delete-all", {
+        method: "POST",
+        body: JSON.stringify({ password }),
+      });
+
+      state.draft = [];
+      state.savedJson = "[]";
+      state.dirty = false;
+      renderEditor();
+      updateDirtyState();
+      closeDeleteAllForm();
+      showToast("質問をすべて削除しました。", "success");
+      loadStats({ silent: true });
+    } catch (error) {
+      showDeleteAllError(
+        error.message || "質問を削除できませんでした。",
+      );
+    } finally {
+      el.deleteAllSubmit.disabled = false;
+      el.deleteAllCancel.disabled = false;
+      el.deleteAllSubmit.textContent = "削除する";
+    }
   });
 
   el.questionsEditor?.addEventListener("input", (event) => {
@@ -1187,6 +1252,22 @@ async function saveQuestions() {
     el.saveQuestions.textContent = "保存する";
     updateDirtyState();
   }
+}
+
+function showDeleteAllError(message) {
+  if (!el.deleteAllError) return;
+  el.deleteAllError.textContent = message;
+  el.deleteAllError.hidden = false;
+}
+
+function closeDeleteAllForm() {
+  if (!el.deleteAllForm) return;
+  el.deleteAllForm.hidden = true;
+  el.deleteAllError.hidden = true;
+  el.deleteAllError.textContent = "";
+  el.deleteAllPassword.value = "";
+  el.deleteAllOpen.hidden = false;
+  el.deleteAllSubmit.textContent = "削除する";
 }
 
 init();
