@@ -228,12 +228,16 @@ Pages プロジェクト → **Settings → Build & deployments**:
 | 項目 | 値 |
 | --- | --- |
 | Framework preset | `None` |
-| Build command | 空欄（または `npm install`） |
+| Build command | **`npm ci`**（必須） |
 | Build output directory | **`public`** |
 | Production branch | `main` |
 
 「Build output directory」が空、または `dist` などになっていると、`public/index.html` が配信されず
 `https://<project>.pages.dev/` が 404 になります。
+
+また、Build command を空にすると依存関係がインストールされず、
+`hono` が見つからずに Functions のビルドが失敗します（`「hono」を解決できませんでした`）。
+必ず `npm ci`（または `npm install`）を指定してください。
 
 ### 2. D1 データベースを作る
 
