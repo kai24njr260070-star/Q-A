@@ -348,6 +348,21 @@ function bindEvents() {
 /* 回答フロー                                                          */
 /* ------------------------------------------------------------------ */
 
+/*
+ * 保存済みの回答セッションがサーバーに残っていない場合（データ削除・
+ * 別端末での完了など）に、新しいセッションを開始して回答を継続できるようにする。
+ */
+async function startNewSession() {
+  const session = await api("/api/sessions", { method: "POST" });
+  if (Array.isArray(session.questions) && session.questions.length > 0) {
+    state.questions = session.questions;
+  }
+  state.responseId = session.id;
+  state.completed = false;
+  storeSession(session.id);
+  return session;
+}
+
 async function startSurvey() {
   if (state.questions.length === 0 || state.starting) return;
 
@@ -654,7 +669,7 @@ function collectAnswer(question) {
   return answer;
 }
 
-async function submitCurrentAnswer() {
+async function submitCurrentAnswer(retried = false) {
   if (state.submitting || state.completed || !state.responseId) return;
 
   const question = state.questions[state.index];
@@ -703,6 +718,34 @@ async function submitCurrentAnswer() {
       return;
     }
 
+    /*
+     * セッションが見つからない（404）場合は、新しいセッションを開始して
+     * 同じ回答をそのまま保存し直す。エラー画面で止まらないようにする。
+     */
+    if (error.status === 404 && !retried) {
+      try {
+        await startNewSession();
+        const index = state.questions.findIndex(
+          (item) => item.id === question.id,
+        );
+        if (index === -1) {
+          resetToStart();
+          showToast("質問が更新されました。最初から回答してください。");
+          return;
+        }
+        state.index = index;
+        renderQuestion(false);
+        await submitCurrentAnswer(true);
+        return;
+      } catch {
+        showAnswerError(
+          "回答を保存できませんでした。ページを再読み込みしてください。",
+        );
+        updateNextState();
+        return;
+      }
+    }
+
     showAnswerError(error.message || "回答を保存できませんでした。");
     updateNextState();
   }
@@ -738,6 +781,15 @@ async function completeSurvey(force = false) {
     clearStoredSession();
     showScreen("complete");
   } catch (error) {
+    if (error.status === 404) {
+      clearStoredSession();
+      resetToStart();
+      showToast(
+        "回答が見つかりませんでした。お手数ですが最初から回答してください。",
+      );
+      return;
+    }
+
     showToast(
       error.message || "回答の保存に失敗しました。もう一度お試しください。",
     );

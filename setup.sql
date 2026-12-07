@@ -41,13 +41,3 @@ SELECT
 WHERE NOT EXISTS (
   SELECT 1 FROM config WHERE key = 'questions'
 );
-
--- NGワード（自由記述・理由欄に含まれていたら保存を拒否する単語）
-INSERT INTO config (key, value, updated_at)
-SELECT
-  'ng_words',
-  '["死ね","しね","殺す","ころす","殺害","レイプ","セックス","ちんこ","まんこ","うんこ","うんち","クソ"]',
-  strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-WHERE NOT EXISTS (
-  SELECT 1 FROM config WHERE key = 'ng_words'
-);

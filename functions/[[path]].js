@@ -2127,23 +2127,6 @@ var DEFAULT_QUESTIONS = [
 // src/worker.js
 var app = new Hono3();
 var QUESTIONS_KEY = "questions";
-var NG_WORDS_KEY = "ng_words";
-var MAX_NG_WORDS = 100;
-var MAX_NG_WORD_LENGTH = 30;
-var DEFAULT_NG_WORDS = [
-  "\u6B7B\u306D",
-  "\u3057\u306D",
-  "\u6BBA\u3059",
-  "\u3053\u308D\u3059",
-  "\u6BBA\u5BB3",
-  "\u30EC\u30A4\u30D7",
-  "\u30BB\u30C3\u30AF\u30B9",
-  "\u3061\u3093\u3053",
-  "\u307E\u3093\u3053",
-  "\u3046\u3093\u3053",
-  "\u3046\u3093\u3061",
-  "\u30AF\u30BD"
-];
 var SESSION_COOKIE = "qa_admin";
 var SESSION_TTL_SECONDS = 60 * 60 * 12;
 var LOGIN_WINDOW_MS = 10 * 60 * 1e3;
@@ -2398,57 +2381,6 @@ async function getQuestions(db) {
     return [];
   }
 }
-async function getNgWords(db) {
-  const row = await db.prepare("SELECT value FROM config WHERE key = ?").bind(NG_WORDS_KEY).first();
-  if (!row?.value) return [];
-  try {
-    const parsed = JSON.parse(row.value);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((word) => typeof word === "string" && word.trim() !== "").map((word) => word.trim()).slice(0, MAX_NG_WORDS);
-  } catch (error) {
-    console.error("NG\u30EF\u30FC\u30C9\u306E\u8AAD\u307F\u8FBC\u307F\u306B\u5931\u6557\u3057\u307E\u3057\u305F", error);
-    return [];
-  }
-}
-function normalizeForMatch(value) {
-  return normalizeAnswerKey(value);
-}
-function findBannedWord(text, ngWords) {
-  const normalizedText = normalizeForMatch(text);
-  if (!normalizedText) return null;
-  for (const word of ngWords) {
-    const normalizedWord = normalizeForMatch(word);
-    if (normalizedWord && normalizedText.includes(normalizedWord)) {
-      return word;
-    }
-  }
-  return null;
-}
-function validateNgWords(input) {
-  if (!Array.isArray(input)) {
-    throw new ValidationError("NG\u30EF\u30FC\u30C9\u306E\u5F62\u5F0F\u304C\u6B63\u3057\u304F\u3042\u308A\u307E\u305B\u3093\u3002");
-  }
-  const words = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const raw2 of input) {
-    if (typeof raw2 !== "string") continue;
-    const word = raw2.trim();
-    if (!word) continue;
-    if (word.length > MAX_NG_WORD_LENGTH) {
-      throw new ValidationError(
-        `NG\u30EF\u30FC\u30C9\u306F1\u3064${MAX_NG_WORD_LENGTH}\u6587\u5B57\u4EE5\u5185\u3067\u767B\u9332\u3057\u3066\u304F\u3060\u3055\u3044\u3002`
-      );
-    }
-    const key = normalizeForMatch(word);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    words.push(word);
-  }
-  if (words.length > MAX_NG_WORDS) {
-    throw new ValidationError(`NG\u30EF\u30FC\u30C9\u306F${MAX_NG_WORDS}\u500B\u307E\u3067\u767B\u9332\u3067\u304D\u307E\u3059\u3002`);
-  }
-  return words;
-}
 var SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS config (
     key TEXT PRIMARY KEY,
@@ -2487,12 +2419,6 @@ async function ensureSchema(db) {
     await db.prepare(
       "INSERT OR IGNORE INTO config (key, value, updated_at) VALUES (?, ?, ?)"
     ).bind(QUESTIONS_KEY, JSON.stringify(DEFAULT_QUESTIONS), nowIso()).run();
-  }
-  const ngRow = await db.prepare("SELECT value FROM config WHERE key = ?").bind(NG_WORDS_KEY).first();
-  if (!ngRow?.value) {
-    await db.prepare(
-      "INSERT OR IGNORE INTO config (key, value, updated_at) VALUES (?, ?, ?)"
-    ).bind(NG_WORDS_KEY, JSON.stringify(DEFAULT_NG_WORDS), nowIso()).run();
   }
   schemaReady = true;
 }
@@ -2810,17 +2736,6 @@ app.post("/api/sessions/:id/answers", async (c) => {
     }
     if (!reasonText) reasonText = null;
   }
-  const ngWords = await getNgWords(c.env.DB);
-  if (ngWords.length > 0) {
-    const banned = findBannedWord(answerText ?? "", ngWords) ?? findBannedWord(reasonText ?? "", ngWords);
-    if (banned) {
-      return jsonError(
-        c,
-        400,
-        `\u300C${banned}\u300D\u3068\u3044\u3046\u8A00\u8449\u306F\u4F7F\u7528\u3067\u304D\u307E\u305B\u3093\u3002\u5225\u306E\u8868\u73FE\u3067\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044\u3002`
-      );
-    }
-  }
   const response = await c.env.DB.prepare(
     "SELECT id, completed_at, question_count FROM responses WHERE id = ?"
   ).bind(id).first();
@@ -2949,28 +2864,6 @@ app.put("/api/admin/questions", requireAdmin, async (c) => {
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
   ).bind(QUESTIONS_KEY, JSON.stringify(questions), nowIso()).run();
   return c.json({ ok: true, questions });
-});
-app.get("/api/admin/ngwords", requireAdmin, async (c) => {
-  const words = await getNgWords(c.env.DB);
-  return c.json({ words });
-});
-app.put("/api/admin/ngwords", requireAdmin, async (c) => {
-  const body = await readJson(c);
-  let words;
-  try {
-    words = validateNgWords(body?.words);
-  } catch (error) {
-    if (error instanceof ValidationError) {
-      return jsonError(c, 400, error.message);
-    }
-    throw error;
-  }
-  await c.env.DB.prepare(
-    `INSERT INTO config (key, value, updated_at)
-     VALUES (?, ?, ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
-  ).bind(NG_WORDS_KEY, JSON.stringify(words), nowIso()).run();
-  return c.json({ ok: true, words });
 });
 app.get("/api/admin/stats", requireAdmin, async (c) => {
   const db = c.env.DB;

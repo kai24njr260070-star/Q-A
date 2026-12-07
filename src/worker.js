@@ -5,27 +5,6 @@ import { DEFAULT_QUESTIONS } from "./seed-questions.js";
 const app = new Hono();
 
 const QUESTIONS_KEY = "questions";
-const NG_WORDS_KEY = "ng_words";
-const MAX_NG_WORDS = 100;
-const MAX_NG_WORD_LENGTH = 30;
-
-/*
- * 初期状態のNGワード。管理画面の「NGワード」タブから自由に編集できます。
- */
-const DEFAULT_NG_WORDS = [
-  "死ね",
-  "しね",
-  "殺す",
-  "ころす",
-  "殺害",
-  "レイプ",
-  "セックス",
-  "ちんこ",
-  "まんこ",
-  "うんこ",
-  "うんち",
-  "クソ",
-];
 const SESSION_COOKIE = "qa_admin";
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12時間
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
@@ -387,89 +366,6 @@ async function getQuestions(db) {
   }
 }
 
-/**
- * 回答に含めてはいけない単語（NGワード）を読み込む。
- */
-async function getNgWords(db) {
-  const row = await db
-    .prepare("SELECT value FROM config WHERE key = ?")
-    .bind(NG_WORDS_KEY)
-    .first();
-
-  if (!row?.value) return [];
-
-  try {
-    const parsed = JSON.parse(row.value);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((word) => typeof word === "string" && word.trim() !== "")
-      .map((word) => word.trim())
-      .slice(0, MAX_NG_WORDS);
-  } catch (error) {
-    console.error("NGワードの読み込みに失敗しました", error);
-    return [];
-  }
-}
-
-/**
- * NGワードを、表記ゆれ（全角/半角・ひらがな/カタカナ・空白・記号）を
- * 無視して比較できる形にそろえる。
- */
-function normalizeForMatch(value) {
-  return normalizeAnswerKey(value);
-}
-
-/**
- * テキストに含まれるNGワードを探し、見つかった単語を返す。
- */
-function findBannedWord(text, ngWords) {
-  const normalizedText = normalizeForMatch(text);
-  if (!normalizedText) return null;
-
-  for (const word of ngWords) {
-    const normalizedWord = normalizeForMatch(word);
-    if (normalizedWord && normalizedText.includes(normalizedWord)) {
-      return word;
-    }
-  }
-
-  return null;
-}
-
-/**
- * 管理画面から送られてきたNGワードを検証・正規化する。
- */
-function validateNgWords(input) {
-  if (!Array.isArray(input)) {
-    throw new ValidationError("NGワードの形式が正しくありません。");
-  }
-
-  const words = [];
-  const seen = new Set();
-
-  for (const raw of input) {
-    if (typeof raw !== "string") continue;
-    const word = raw.trim();
-    if (!word) continue;
-    if (word.length > MAX_NG_WORD_LENGTH) {
-      throw new ValidationError(
-        `NGワードは1つ${MAX_NG_WORD_LENGTH}文字以内で登録してください。`,
-      );
-    }
-
-    const key = normalizeForMatch(word);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    words.push(word);
-  }
-
-  if (words.length > MAX_NG_WORDS) {
-    throw new ValidationError(`NGワードは${MAX_NG_WORDS}個まで登録できます。`);
-  }
-
-  return words;
-}
-
 /* ------------------------------------------------------------------ */
 /* D1 スキーマの自動初期化                                            */
 /* ------------------------------------------------------------------ */
@@ -526,20 +422,6 @@ async function ensureSchema(db) {
         "INSERT OR IGNORE INTO config (key, value, updated_at) VALUES (?, ?, ?)",
       )
       .bind(QUESTIONS_KEY, JSON.stringify(DEFAULT_QUESTIONS), nowIso())
-      .run();
-  }
-
-  const ngRow = await db
-    .prepare("SELECT value FROM config WHERE key = ?")
-    .bind(NG_WORDS_KEY)
-    .first();
-
-  if (!ngRow?.value) {
-    await db
-      .prepare(
-        "INSERT OR IGNORE INTO config (key, value, updated_at) VALUES (?, ?, ?)",
-      )
-      .bind(NG_WORDS_KEY, JSON.stringify(DEFAULT_NG_WORDS), nowIso())
       .run();
   }
 
@@ -935,20 +817,6 @@ app.post("/api/sessions/:id/answers", async (c) => {
     if (!reasonText) reasonText = null;
   }
 
-  const ngWords = await getNgWords(c.env.DB);
-  if (ngWords.length > 0) {
-    const banned =
-      findBannedWord(answerText ?? "", ngWords) ??
-      findBannedWord(reasonText ?? "", ngWords);
-    if (banned) {
-      return jsonError(
-        c,
-        400,
-        `「${banned}」という言葉は使用できません。別の表現で入力してください。`,
-      );
-    }
-  }
-
   const response = await c.env.DB.prepare(
     "SELECT id, completed_at, question_count FROM responses WHERE id = ?",
   )
@@ -1117,35 +985,6 @@ app.put("/api/admin/questions", requireAdmin, async (c) => {
     .run();
 
   return c.json({ ok: true, questions });
-});
-
-app.get("/api/admin/ngwords", requireAdmin, async (c) => {
-  const words = await getNgWords(c.env.DB);
-  return c.json({ words });
-});
-
-app.put("/api/admin/ngwords", requireAdmin, async (c) => {
-  const body = await readJson(c);
-
-  let words;
-  try {
-    words = validateNgWords(body?.words);
-  } catch (error) {
-    if (error instanceof ValidationError) {
-      return jsonError(c, 400, error.message);
-    }
-    throw error;
-  }
-
-  await c.env.DB.prepare(
-    `INSERT INTO config (key, value, updated_at)
-     VALUES (?, ?, ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-  )
-    .bind(NG_WORDS_KEY, JSON.stringify(words), nowIso())
-    .run();
-
-  return c.json({ ok: true, words });
 });
 
 app.get("/api/admin/stats", requireAdmin, async (c) => {
