@@ -8,19 +8,21 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "wrangler dev --config wrangler.workers.jsonc",
+    "deploy": "wrangler deploy --config wrangler.workers.jsonc",
     "build": "echo 'No build step: static files live in public/'",
     "pages:dev": "wrangler pages dev public --d1 DB --env-file .dev.vars",
     "pages:build": "wrangler pages functions build --outdir .wrangler/pages-functions-build",
-    "db:migrate:local": "wrangler d1 migrations apply q-a --local",
-    "db:migrate:remote": "wrangler d1 migrations apply q-a --remote",
-    "check": "node --check src/worker.js && node --check functions/[[path]].js && node --check public/assets/app.js && node --check public/assets/admin.js && node --check public/assets/login.js"
+    "db:migrate:local": "wrangler d1 migrations apply q-a --local --config wrangler.workers.jsonc",
+    "db:migrate:remote": "wrangler d1 migrations apply q-a --remote --config wrangler.workers.jsonc",
+    "check": "node --check src/worker.js && node --check functions-src/pages-entry.js && node --check public/assets/app.js && node --check public/assets/admin.js && node --check public/assets/login.js",
+    "build:pages": "node scripts/build-pages-function.mjs"
   },
   "dependencies": {
     "hono": "^4.13.23"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "wrangler": "^4.171.0"
   }
 }

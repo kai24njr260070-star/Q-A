@@ -83,13 +83,18 @@ Cloudflare Workers + D1 + Workers Static Assets で動く構成です。回答�
 │       ├── n-radio-logo-512.png
 │       ├── n-radio-logo-192.png
 │       └── n-radio-logo-64.png
+├── functions-src/
+│   └── pages-entry.js                # Pages Functions のソース
 ├── functions/
-│   └── [[path]].js                   # Cloudflare Pages 用エントリ
+│   └── [[path]].js                   # 依存込みの生成物（コミット対象）
 ├── src/
 │   └── worker.js                     # API・認証・画面配信
+├── scripts/
+│   └── build-pages-function.mjs      # Pages 用バンドルスクリプト
 ├── migrations/                       # Wrangler 用マイグレーション
 ├── setup.sql                         # D1 ダッシュボード用の初期化SQL
-├── wrangler.jsonc                    # Cloudflare Workers 設定
+├── wrangler.toml                     # Cloudflare Pages 設定
+├── wrangler.workers.jsonc            # Cloudflare Workers 設定
 ├── .dev.vars.example                 # ローカル用シークレットのサンプル
 └── package.json
 ```
@@ -146,8 +151,9 @@ npm run check
 ## Cloudflare へデプロイ
 
 > **`*.pages.dev` で公開していて「ページが見つかりません（404）」になる場合**
-> このアプリは Workers 用の構成です。Pages の Git 連携でも動くように `functions/[[path]].js` を同梱していますが、
-> Pages 側の **Build output directory を `public`** に設定しないとトップページが配信されません。
+> `wrangler.toml` の `pages_build_output_dir = "public"` が配信元を指定しています。
+> それでも 404 になる場合は、Pages の **Build output directory を `public`** に設定してください。
+> `functions/[[path]].js` は依存込みでコミット済みなので、Build command が空でも Functions はビルドできます。
 > 詳しい手順は [Cloudflare Pages（Git 連携）で公開する](#cloudflare-pagesgit-連携で公開する) を参照してください。
 
 Cloudflare のアカウントと Node.js 20 以上が必要です。
@@ -166,7 +172,7 @@ npx wrangler login
 npx wrangler d1 create q-a
 ```
 
-表示された `database_id` を `wrangler.jsonc` の次の部分に貼り付けます。
+表示された `database_id` を `wrangler.workers.jsonc` の次の部分に貼り付けます。
 
 ```jsonc
 "d1_databases": [
@@ -223,21 +229,25 @@ Cloudflare のダッシュボードで **Pages → Git に接続** からこの�
 
 ### 1. ビルド設定を直す（404 の原因）
 
-Pages プロジェクト → **Settings → Build & deployments**:
+このリポジトリには **`wrangler.toml`** があり、`pages_build_output_dir = "public"` を宣言しています。
+Pages はこれを見て `public/` を配信元にするため、通常はダッシュボード側の設定変更は不要です。
+
+Pages プロジェクト → **Settings → Build & deployments** が次のようになっているか確認してください。
 
 | 項目 | 値 |
 | --- | --- |
 | Framework preset | `None` |
-| Build command | **`npm ci`**（必須） |
+| Build command | 空欄でOK |
 | Build output directory | **`public`** |
 | Production branch | `main` |
 
-「Build output directory」が空、または `dist` などになっていると、`public/index.html` が配信されず
-`https://<project>.pages.dev/` が 404 になります。
+- **Build command は空欄で構いません。** `functions/[[path]].js` は依存関係（`hono`）を
+  同梱した単体ファイルとしてコミットされているため、`npm install` が走らなくても Functions のビルドが通ります。
+- 「Build output directory」が空、または `dist` などになっていると、`public/index.html` が配信されず
+  `https://<project>.pages.dev/` が 404 になります。
 
-また、Build command を空にすると依存関係がインストールされず、
-`hono` が見つからずに Functions のビルドが失敗します（`「hono」を解決できませんでした`）。
-必ず `npm ci`（または `npm install`）を指定してください。
+> Functions のソースを変更したときは `npm run build:pages` を実行して
+> `functions/[[path]].js` を再生成し、コミットしてください（`functions-src/pages-entry.js` が原本です）。
 
 ### 2. D1 データベースを作る
 
@@ -273,7 +283,7 @@ Production（と必要なら Preview）の両方に設定してください。
 - 回答者向け: `https://<project>.pages.dev/`
 - 管理画面: `https://<project>.pages.dev/admin`
 
-> `wrangler.jsonc` の `database_id` は `wrangler deploy`（Workers）用です。
+> `wrangler.workers.jsonc` の `database_id` は `wrangler deploy`（Workers）用です。
 > Pages では使いません。Pages の D1 はダッシュボードの Bindings で設定します。
 
 ### Pages をローカルで確認する

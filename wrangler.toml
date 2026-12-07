@@ -1,0 +1,6 @@
+# Cloudflare Pages 用の設定
+# Pages の Git 連携はこのファイルを読み、public/ を配信元にします。
+# Workers（wrangler deploy）は wrangler.workers.jsonc を使います。
+name = "q-a-cpd"
+pages_build_output_dir = "public"
+compatibility_date = "2026-01-01"
