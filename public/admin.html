@@ -114,6 +114,17 @@
         >
           質問の追加・編集
         </button>
+        <button
+          class="tab"
+          id="tab-button-ngwords"
+          data-tab="ngwords"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-ngwords"
+        >
+          NGワード
+        </button>
       </div>
 
       <section class="tab-panel" id="tab-stats" role="tabpanel" aria-labelledby="tab-button-stats">
@@ -197,10 +208,46 @@
           </p>
         </div>
       </section>
+
+      <section class="tab-panel" id="tab-ngwords" role="tabpanel" aria-labelledby="tab-button-ngwords" hidden>
+        <div class="panel-heading editor-heading">
+          <div>
+            <h2>NGワード</h2>
+            <p>自由記述・理由欄に含まれていたら回答を保存できないようにします。</p>
+          </div>
+          <div class="editor-actions">
+            <span class="save-state" id="ng-save-state" aria-live="polite">読み込み中...</span>
+            <button class="btn btn-primary" id="save-ngwords" type="button" disabled>
+              保存する
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="ng-words-input">NGワード（1行に1語）</label>
+          <textarea
+            class="text-input"
+            id="ng-words-input"
+            rows="10"
+            spellcheck="false"
+            placeholder="例：死ね"
+          ></textarea>
+          <div class="input-meta"><span id="ng-words-count">0語</span></div>
+        </div>
+
+        <div class="editor-note">
+          <strong>メモ</strong>
+          <p>
+            全角/半角・ひらがな/カタカナ・空白や記号の違いは無視して判定します。
+            回答者がNGワードを含む内容を送信すると、その場でエラーを表示して保存しません。
+            空欄にするとフィルターは無効になります。
+          </p>
+        </div>
+      </section>
     </main>
 
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-    <script src="/assets/admin.js?v=20261204b" type="module"></script>
+    <script src="/assets/admin.js?v=20261207a" type="module"></script>
   </body>
 </html>

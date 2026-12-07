@@ -13,6 +13,7 @@ const el = {
   panels: {
     stats: document.getElementById("tab-stats"),
     questions: document.getElementById("tab-questions"),
+    ngwords: document.getElementById("tab-ngwords"),
   },
   statsList: document.getElementById("stats-list"),
   statsEmpty: document.getElementById("stats-empty"),
@@ -23,6 +24,10 @@ const el = {
   saveState: document.getElementById("save-state"),
   questionsEditor: document.getElementById("questions-editor"),
   addQuestion: document.getElementById("add-question"),
+  ngInput: document.getElementById("ng-words-input"),
+  ngCount: document.getElementById("ng-words-count"),
+  ngSaveButton: document.getElementById("save-ngwords"),
+  ngSaveState: document.getElementById("ng-save-state"),
 };
 
 const state = {
@@ -34,6 +39,10 @@ const state = {
   dirty: false,
   saving: false,
   loadingStats: false,
+  ngLoaded: false,
+  ngDirty: false,
+  ngSaving: false,
+  ngSavedText: "",
   toastTimer: null,
 };
 
@@ -153,6 +162,10 @@ function bindEvents() {
   el.refreshButton?.addEventListener("click", () => {
     if (state.activeTab === "stats") {
       loadStats();
+      return;
+    }
+    if (state.activeTab === "ngwords") {
+      loadNgWords();
       return;
     }
     if (
@@ -375,6 +388,9 @@ function bindEvents() {
 
   el.saveQuestions?.addEventListener("click", saveQuestions);
 
+  el.ngInput?.addEventListener("input", updateNgDirtyState);
+  el.ngSaveButton?.addEventListener("click", saveNgWords);
+
   window.addEventListener("beforeunload", (event) => {
     if (state.dirty) {
       event.preventDefault();
@@ -418,6 +434,10 @@ function setTab(tab) {
 
   if (tab === "stats" && !state.statsLoaded) {
     loadStats();
+  }
+
+  if (tab === "ngwords" && !state.ngLoaded) {
+    loadNgWords();
   }
 }
 
@@ -1186,6 +1206,90 @@ async function saveQuestions() {
     state.saving = false;
     el.saveQuestions.textContent = "保存する";
     updateDirtyState();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* NGワード                                                            */
+/* ------------------------------------------------------------------ */
+
+async function loadNgWords() {
+  if (el.ngSaveState) el.ngSaveState.textContent = "読み込み中...";
+
+  try {
+    const data = await api("/api/admin/ngwords");
+    const words = Array.isArray(data?.words) ? data.words : [];
+    if (el.ngInput) el.ngInput.value = words.join("\n");
+    state.ngSavedText = el.ngInput ? el.ngInput.value : "";
+    state.ngLoaded = true;
+    state.ngDirty = false;
+    updateNgDirtyState();
+  } catch (error) {
+    if (error.status !== 401) {
+      showToast(error.message || "NGワードを読み込めませんでした。");
+      if (el.ngSaveState) el.ngSaveState.textContent = "読み込みエラー";
+    }
+  }
+}
+
+function updateNgDirtyState() {
+  const value = el.ngInput ? el.ngInput.value : "";
+  state.ngDirty = value !== state.ngSavedText;
+
+  if (el.ngSaveButton) {
+    el.ngSaveButton.disabled = state.ngSaving || !state.ngDirty;
+  }
+
+  if (el.ngCount) {
+    const count = value.split("\n").filter((line) => line.trim() !== "").length;
+    el.ngCount.textContent = `${count}語`;
+  }
+
+  if (!el.ngSaveState) return;
+
+  if (state.ngSaving) {
+    el.ngSaveState.textContent = "保存しています...";
+    el.ngSaveState.className = "save-state";
+  } else if (state.ngDirty) {
+    el.ngSaveState.textContent = "未保存の変更があります";
+    el.ngSaveState.className = "save-state is-dirty";
+  } else {
+    el.ngSaveState.textContent = "保存済み";
+    el.ngSaveState.className = "save-state is-saved";
+  }
+}
+
+async function saveNgWords() {
+  if (state.ngSaving || !state.ngDirty || !el.ngInput) return;
+
+  const words = el.ngInput.value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  state.ngSaving = true;
+  updateNgDirtyState();
+  el.ngSaveButton.textContent = "保存中...";
+
+  try {
+    const data = await api("/api/admin/ngwords", {
+      method: "PUT",
+      body: JSON.stringify({ words }),
+    });
+
+    const saved = Array.isArray(data?.words) ? data.words : [];
+    el.ngInput.value = saved.join("\n");
+    state.ngSavedText = el.ngInput.value;
+    state.ngDirty = false;
+    showToast("NGワードを保存しました。", "success");
+  } catch (error) {
+    if (error.status !== 401) {
+      showToast(error.message || "NGワードを保存できませんでした。");
+    }
+  } finally {
+    state.ngSaving = false;
+    el.ngSaveButton.textContent = "保存する";
+    updateNgDirtyState();
   }
 }
 
