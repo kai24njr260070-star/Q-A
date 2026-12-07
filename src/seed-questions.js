@@ -9,7 +9,7 @@ export const DEFAULT_QUESTIONS = [
     "text": "ローソンのメニューは何が好き？",
     "answerType": "text",
     "active": true,
-    "answerPlaceholder": "例：からあげクン",
+    "answerPlaceholder": "例：からあげクン（ローソンに行かない人は「行かない」と入力）",
     "options": [],
     "reason": {
       "enabled": true,

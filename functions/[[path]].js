@@ -2012,7 +2012,7 @@ var DEFAULT_QUESTIONS = [
     "text": "\u30ED\u30FC\u30BD\u30F3\u306E\u30E1\u30CB\u30E5\u30FC\u306F\u4F55\u304C\u597D\u304D\uFF1F",
     "answerType": "text",
     "active": true,
-    "answerPlaceholder": "\u4F8B\uFF1A\u304B\u3089\u3042\u3052\u30AF\u30F3",
+    "answerPlaceholder": "\u4F8B\uFF1A\u304B\u3089\u3042\u3052\u30AF\u30F3\uFF08\u30ED\u30FC\u30BD\u30F3\u306B\u884C\u304B\u306A\u3044\u4EBA\u306F\u300C\u884C\u304B\u306A\u3044\u300D\u3068\u5165\u529B\uFF09",
     "options": [],
     "reason": {
       "enabled": true,
