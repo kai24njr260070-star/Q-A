@@ -73,6 +73,7 @@ Cloudflare Workers + D1 + Workers Static Assets で動く構成です。回答�
 │   ├── admin.html                    # 管理画面（Workerで認証後に配信）
 │   ├── robots.txt
 │   ├── _headers                      # セキュリティ・キャッシュヘッダー
+│   ├── _routes.json                  # Pages で Functions を通すパス
 │   └── assets/
 │       ├── app.js                    # 回答フロー
 │       ├── admin.js                  # 集計・質問編集
@@ -82,9 +83,13 @@ Cloudflare Workers + D1 + Workers Static Assets で動く構成です。回答�
 │       ├── n-radio-logo-512.png
 │       ├── n-radio-logo-192.png
 │       └── n-radio-logo-64.png
+├── functions/
+│   └── [[path]].js                   # Cloudflare Pages 用エントリ
 ├── src/
 │   └── worker.js                     # API・認証・画面配信
-├── wrangler.jsonc                    # Cloudflare 設定
+├── migrations/                       # Wrangler 用マイグレーション
+├── setup.sql                         # D1 ダッシュボード用の初期化SQL
+├── wrangler.jsonc                    # Cloudflare Workers 設定
 ├── .dev.vars.example                 # ローカル用シークレットのサンプル
 └── package.json
 ```
@@ -139,6 +144,11 @@ npm run check
 ```
 
 ## Cloudflare へデプロイ
+
+> **`*.pages.dev` で公開していて「ページが見つかりません（404）」になる場合**
+> このアプリは Workers 用の構成です。Pages の Git 連携でも動くように `functions/[[path]].js` を同梱していますが、
+> Pages 側の **Build output directory を `public`** に設定しないとトップページが配信されません。
+> 詳しい手順は [Cloudflare Pages（Git 連携）で公開する](#cloudflare-pagesgit-連携で公開する) を参照してください。
 
 Cloudflare のアカウントと Node.js 20 以上が必要です。
 
@@ -205,6 +215,72 @@ https://q-a.<your-subdomain>.workers.dev
 ### 6.（任意）独自ドメイン
 
 Cloudflare ダッシュボードの Workers & Pages → `q-a` → Settings → Domains & Routes から、独自ドメインを追加できます。
+
+## Cloudflare Pages（Git 連携）で公開する
+
+Cloudflare のダッシュボードで **Pages → Git に接続** からこのリポジトリを選んだ場合の手順です。
+`functions/[[path]].js` が API と管理画面を担当し、`public/` が静的ファイルとして配信されます。
+
+### 1. ビルド設定を直す（404 の原因）
+
+Pages プロジェクト → **Settings → Build & deployments**:
+
+| 項目 | 値 |
+| --- | --- |
+| Framework preset | `None` |
+| Build command | 空欄（または `npm install`） |
+| Build output directory | **`public`** |
+| Production branch | `main` |
+
+「Build output directory」が空、または `dist` などになっていると、`public/index.html` が配信されず
+`https://<project>.pages.dev/` が 404 になります。
+
+### 2. D1 データベースを作る
+
+1. ダッシュボード → **Storage & Databases → D1 → Create database**
+2. 名前を `q-a` にして作成
+3. 作成した DB の **Console** タブを開き、リポジトリ直下の **`setup.sql`** の中身を貼り付けて実行
+   - テーブル作成と初期質問 6 問の登録が一度にできます（何度実行しても安全です）
+
+### 3. Pages に D1 をバインドする
+
+Pages プロジェクト → **Settings → Bindings → Add → D1 database**:
+
+| 項目 | 値 |
+| --- | --- |
+| Variable name | **`DB`** |
+| D1 database | 手順 2 で作った `q-a` |
+
+### 4. 管理画面のパスワードを設定する
+
+Pages プロジェクト → **Settings → Variables and Secrets → Add**:
+
+| 名前 | 値 |
+| --- | --- |
+| `ADMIN_PASSWORD` | 管理画面のログインパスワード（Secret を選択） |
+| `SESSION_SECRET` | `openssl rand -hex 32` で生成した長い文字列（Secret を選択） |
+
+Production（と必要なら Preview）の両方に設定してください。
+
+### 5. 再デプロイ
+
+**Deployments → Retry deployment**（または新しいコミットを push）すると反映されます。
+
+- 回答者向け: `https://<project>.pages.dev/`
+- 管理画面: `https://<project>.pages.dev/admin`
+
+> `wrangler.jsonc` の `database_id` は `wrangler deploy`（Workers）用です。
+> Pages では使いません。Pages の D1 はダッシュボードの Bindings で設定します。
+
+### Pages をローカルで確認する
+
+```bash
+# .dev.vars に ADMIN_PASSWORD / SESSION_SECRET を用意しておく
+npm run pages:dev
+```
+
+初回はローカルの D1 が空なので、表示された `.wrangler/state` 配下の D1 に `setup.sql` を流すか、
+ローカルは `npm run dev`（Workers 版）で確認するのが簡単です。
 
 ## 質問を追加・編集する
 

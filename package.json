@@ -10,14 +10,17 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "build": "echo 'No build step: static files live in public/'",
+    "pages:dev": "wrangler pages dev public --d1 DB --env-file .dev.vars",
+    "pages:build": "wrangler pages functions build --outdir .wrangler/pages-functions-build",
     "db:migrate:local": "wrangler d1 migrations apply q-a --local",
     "db:migrate:remote": "wrangler d1 migrations apply q-a --remote",
-    "check": "node --check src/worker.js && node --check public/assets/app.js && node --check public/assets/admin.js && node --check public/assets/login.js"
+    "check": "node --check src/worker.js && node --check functions/[[path]].js && node --check public/assets/app.js && node --check public/assets/admin.js && node --check public/assets/login.js"
   },
   "dependencies": {
     "hono": "^4.13.23"
   },
   "devDependencies": {
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.171.0"
   }
 }
