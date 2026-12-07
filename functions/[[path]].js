@@ -2005,6 +2005,125 @@ var deleteCookie = (c, name, opt) => {
   return deletedCookie;
 };
 
+// src/seed-questions.js
+var DEFAULT_QUESTIONS = [
+  {
+    "id": "q_lawson_popular",
+    "text": "\u30ED\u30FC\u30BD\u30F3\u306E\u30E1\u30CB\u30E5\u30FC\u306F\u4F55\u304C\u597D\u304D\uFF1F",
+    "answerType": "text",
+    "active": true,
+    "answerPlaceholder": "\u4F8B\uFF1A\u304B\u3089\u3042\u3052\u30AF\u30F3",
+    "options": [],
+    "reason": {
+      "enabled": true,
+      "label": "\u597D\u304D\u306A\u7406\u7531",
+      "placeholder": "\u306A\u305C\u597D\u304D\u306A\u306E\u304B\u6559\u3048\u3066\u304F\u3060\u3055\u3044\uFF08\u4EFB\u610F\uFF09",
+      "required": false
+    }
+  },
+  {
+    "id": "q_nchu_memory",
+    "text": "N\u4E2D\u3067\u306E\u4E00\u756A\u306E\u601D\u3044\u51FA\u306F\uFF1F",
+    "answerType": "text",
+    "active": true,
+    "answerPlaceholder": "\u4F8B\uFF1A\u4F53\u80B2\u796D\u306E\u30EA\u30EC\u30FC",
+    "options": [],
+    "reason": {
+      "enabled": true,
+      "label": "\u7406\u7531\u30FB\u30A8\u30D4\u30BD\u30FC\u30C9",
+      "placeholder": "\u305D\u306E\u601D\u3044\u51FA\u306E\u7406\u7531\u3084\u30A8\u30D4\u30BD\u30FC\u30C9\uFF08\u4EFB\u610F\uFF09",
+      "required": false
+    }
+  },
+  {
+    "id": "q_anime_drama",
+    "text": "\u30A2\u30CB\u30E1\u6D3E\uFF1F\u30C9\u30E9\u30DE\u6D3E\uFF1F",
+    "answerType": "choice",
+    "active": true,
+    "options": [
+      {
+        "id": "o_anime",
+        "label": "\u30A2\u30CB\u30E1"
+      },
+      {
+        "id": "o_drama",
+        "label": "\u30C9\u30E9\u30DE"
+      },
+      {
+        "id": "o_both_like",
+        "label": "\u3069\u3061\u3089\u3082\u597D\u304D"
+      },
+      {
+        "id": "o_neither",
+        "label": "\u3069\u3061\u3089\u3082\u898B\u306A\u3044"
+      }
+    ],
+    "reason": {
+      "enabled": true,
+      "label": "\u9078\u3093\u3060\u7406\u7531",
+      "placeholder": "\u9078\u3093\u3060\u7406\u7531\uFF08\u4EFB\u610F\uFF09",
+      "required": false
+    }
+  },
+  {
+    "id": "q_ycp_want",
+    "text": "YCP\u751F\u5F92\u304C\u4E00\u756A\u6B32\u3057\u3044\u3082\u306E\u306F\uFF1F",
+    "answerType": "choice",
+    "active": false,
+    "options": [],
+    "reason": {
+      "enabled": true,
+      "label": "\u9078\u3093\u3060\u7406\u7531",
+      "placeholder": "\u9078\u3093\u3060\u7406\u7531\uFF08\u4EFB\u610F\uFF09",
+      "required": false
+    }
+  },
+  {
+    "id": "q_pbl_choice",
+    "text": "PBL\u6D3E\uFF1F\u9078\u629E\u5B66\u7FD2\u6D3E\uFF1F",
+    "answerType": "choice",
+    "active": true,
+    "options": [
+      {
+        "id": "o_pbl",
+        "label": "PBL"
+      },
+      {
+        "id": "o_choice_learning",
+        "label": "\u9078\u629E\u5B66\u7FD2"
+      },
+      {
+        "id": "o_both_like_pbl",
+        "label": "\u3069\u3061\u3089\u3082\u597D\u304D"
+      },
+      {
+        "id": "o_both_bad_pbl",
+        "label": "\u3069\u3061\u3089\u3082\u82E6\u624B"
+      }
+    ],
+    "reason": {
+      "enabled": true,
+      "label": "\u9078\u3093\u3060\u7406\u7531",
+      "placeholder": "\u9078\u3093\u3060\u7406\u7531\uFF08\u4EFB\u610F\uFF09",
+      "required": false
+    }
+  },
+  {
+    "id": "q_morning_first",
+    "text": "\u767B\u6821\u3057\u305F\u3089\u307E\u305A\u4F55\u3084\u308B\uFF1F\uFF08\u30B3\u30DF\u30EB\u306E\u30AB\u30FC\u30C9\u30BF\u30C3\u30C1\u3092\u9664\u304F\uFF09",
+    "answerType": "text",
+    "active": true,
+    "answerPlaceholder": "\u4F8B\uFF1A\u53CB\u9054\u3068\u8A71\u3059",
+    "options": [],
+    "reason": {
+      "enabled": true,
+      "label": "\u7406\u7531",
+      "placeholder": "\u305D\u306E\u7406\u7531\uFF08\u4EFB\u610F\uFF09",
+      "required": false
+    }
+  }
+];
+
 // src/worker.js
 var app = new Hono3();
 var QUESTIONS_KEY = "questions";
@@ -2262,6 +2381,47 @@ async function getQuestions(db) {
     return [];
   }
 }
+var SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS config (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS responses (
+    id TEXT PRIMARY KEY,
+    started_at TEXT NOT NULL,
+    completed_at TEXT,
+    question_count INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS answers (
+    response_id TEXT NOT NULL,
+    question_id TEXT NOT NULL,
+    option_id TEXT,
+    answer_text TEXT,
+    reason_text TEXT,
+    answered_at TEXT NOT NULL,
+    PRIMARY KEY (response_id, question_id),
+    FOREIGN KEY (response_id) REFERENCES responses(id) ON DELETE CASCADE
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_answers_question
+    ON answers (question_id, option_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_responses_completed
+    ON responses (completed_at)`
+];
+var schemaReady = false;
+async function ensureSchema(db) {
+  if (schemaReady) return;
+  for (const statement of SCHEMA_STATEMENTS) {
+    await db.prepare(statement).run();
+  }
+  const row = await db.prepare("SELECT value FROM config WHERE key = ?").bind(QUESTIONS_KEY).first();
+  if (!row?.value) {
+    await db.prepare(
+      "INSERT OR IGNORE INTO config (key, value, updated_at) VALUES (?, ?, ?)"
+    ).bind(QUESTIONS_KEY, JSON.stringify(DEFAULT_QUESTIONS), nowIso()).run();
+  }
+  schemaReady = true;
+}
 function bytesToBase64Url(bytes) {
   let binary = "";
   const chunkSize = 32768;
@@ -2409,6 +2569,60 @@ app.use("/api/admin/*", async (c, next) => {
         return jsonError(c, 403, "\u4E0D\u6B63\u306A\u30EA\u30AF\u30A8\u30B9\u30C8\u3067\u3059\u3002");
       }
     }
+  }
+  await next();
+});
+app.get("/api/health", async (c) => {
+  if (!c.env.DB) {
+    return c.json(
+      {
+        ok: false,
+        db: "missing",
+        message: "D1 \u30D0\u30A4\u30F3\u30C7\u30A3\u30F3\u30B0\u304C\u3042\u308A\u307E\u305B\u3093\u3002Pages \u306E Bindings \u3067\u5909\u6570\u540D DB \u3092\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+      },
+      503
+    );
+  }
+  try {
+    await ensureSchema(c.env.DB);
+    const row = await c.env.DB.prepare(
+      "SELECT COUNT(*) AS count FROM config WHERE key = ?"
+    ).bind(QUESTIONS_KEY).first();
+    return c.json({
+      ok: true,
+      db: "connected",
+      schema: "ready",
+      seeded: Number(row?.count ?? 0) > 0
+    });
+  } catch (error) {
+    console.error("\u30D8\u30EB\u30B9\u30C1\u30A7\u30C3\u30AF\u306B\u5931\u6557\u3057\u307E\u3057\u305F", error);
+    return c.json(
+      {
+        ok: false,
+        db: "error",
+        message: "D1 \u306B\u63A5\u7D9A\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u30D0\u30A4\u30F3\u30C7\u30A3\u30F3\u30B0\u540D\u304C DB \u304B\u3001\u30C7\u30FC\u30BF\u30D9\u30FC\u30B9\u304C\u5B58\u5728\u3059\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+      },
+      503
+    );
+  }
+});
+app.use("/api/*", async (c, next) => {
+  if (!c.env.DB) {
+    return jsonError(
+      c,
+      503,
+      "D1 \u30D0\u30A4\u30F3\u30C7\u30A3\u30F3\u30B0\u304C\u3042\u308A\u307E\u305B\u3093\u3002Pages \u306E Bindings \u3067\u5909\u6570\u540D DB \u3092\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+    );
+  }
+  try {
+    await ensureSchema(c.env.DB);
+  } catch (error) {
+    console.error("D1 \u306E\u521D\u671F\u5316\u306B\u5931\u6557\u3057\u307E\u3057\u305F", error);
+    return jsonError(
+      c,
+      503,
+      "\u30C7\u30FC\u30BF\u30D9\u30FC\u30B9\u306B\u63A5\u7D9A\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002D1 \u306E\u30D0\u30A4\u30F3\u30C7\u30A3\u30F3\u30B0\u540D\u304C DB \u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
+    );
   }
   await next();
 });

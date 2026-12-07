@@ -253,8 +253,12 @@ Pages プロジェクト → **Settings → Build & deployments** が次のよ�
 
 1. ダッシュボード → **Storage & Databases → D1 → Create database**
 2. 名前を `q-a` にして作成
-3. 作成した DB の **Console** タブを開き、リポジトリ直下の **`setup.sql`** の中身を貼り付けて実行
-   - テーブル作成と初期質問 6 問の登録が一度にできます（何度実行しても安全です）
+
+テーブル作成と初期質問 6 問の登録は、**初回アクセス時にアプリが自動で行います**。
+`setup.sql` を Console で実行する必要はありません（手動で流しても安全です）。
+
+> 自動初期化は初回リクエスト時に行われます。反映されない場合は
+> `https://<project>.pages.dev/api/health` を開くと、D1 の状態を確認できます。
 
 ### 3. Pages に D1 をバインドする
 
@@ -264,6 +268,9 @@ Pages プロジェクト → **Settings → Bindings → Add → D1 database**:
 | --- | --- |
 | Variable name | **`DB`** |
 | D1 database | 手順 2 で作った `q-a` |
+
+> バインディング名は必ず `DB` にしてください。別名だと
+> `D1 バインディングがありません` になります。
 
 ### 4. 管理画面のパスワードを設定する
 
@@ -293,8 +300,8 @@ Production（と必要なら Preview）の両方に設定してください。
 npm run pages:dev
 ```
 
-初回はローカルの D1 が空なので、表示された `.wrangler/state` 配下の D1 に `setup.sql` を流すか、
-ローカルは `npm run dev`（Workers 版）で確認するのが簡単です。
+初回はローカルの D1 が空ですが、初回アクセス時にテーブルと初期質問が自動で作成されます。
+`/api/health` が `{"ok":true,...}` を返せば準備完了です。
 
 ## 質問を追加・編集する
 

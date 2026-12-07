@@ -200,6 +200,7 @@ async function init() {
     el.questionCount.textContent = "0";
     el.estimatedTime.textContent = "--";
     el.emptyNotice.textContent =
+      error.message ||
       "質問を読み込めませんでした。時間をおいてページを再読み込みしてください。";
     el.emptyNotice.hidden = false;
     el.startButton.disabled = true;

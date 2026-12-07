@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { DEFAULT_QUESTIONS } from "./seed-questions.js";
 
 const app = new Hono();
 
@@ -366,6 +367,68 @@ async function getQuestions(db) {
 }
 
 /* ------------------------------------------------------------------ */
+/* D1 スキーマの自動初期化                                            */
+/* ------------------------------------------------------------------ */
+
+/*
+ * 初回アクセス時にテーブルが無ければ作成し、質問が未登録なら初期質問を入れる。
+ * setup.sql を手で実行し忘れても動くようにするための保険。
+ */
+const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS config (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS responses (
+    id TEXT PRIMARY KEY,
+    started_at TEXT NOT NULL,
+    completed_at TEXT,
+    question_count INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS answers (
+    response_id TEXT NOT NULL,
+    question_id TEXT NOT NULL,
+    option_id TEXT,
+    answer_text TEXT,
+    reason_text TEXT,
+    answered_at TEXT NOT NULL,
+    PRIMARY KEY (response_id, question_id),
+    FOREIGN KEY (response_id) REFERENCES responses(id) ON DELETE CASCADE
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_answers_question
+    ON answers (question_id, option_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_responses_completed
+    ON responses (completed_at)`,
+];
+
+let schemaReady = false;
+
+async function ensureSchema(db) {
+  if (schemaReady) return;
+
+  for (const statement of SCHEMA_STATEMENTS) {
+    await db.prepare(statement).run();
+  }
+
+  const row = await db
+    .prepare("SELECT value FROM config WHERE key = ?")
+    .bind(QUESTIONS_KEY)
+    .first();
+
+  if (!row?.value) {
+    await db
+      .prepare(
+        "INSERT OR IGNORE INTO config (key, value, updated_at) VALUES (?, ?, ?)",
+      )
+      .bind(QUESTIONS_KEY, JSON.stringify(DEFAULT_QUESTIONS), nowIso())
+      .run();
+  }
+
+  schemaReady = true;
+}
+
+/* ------------------------------------------------------------------ */
 /* 認証                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -550,6 +613,69 @@ app.use("/api/admin/*", async (c, next) => {
 /* ------------------------------------------------------------------ */
 /* 公開API                                                            */
 /* ------------------------------------------------------------------ */
+
+app.get("/api/health", async (c) => {
+  if (!c.env.DB) {
+    return c.json(
+      {
+        ok: false,
+        db: "missing",
+        message:
+          "D1 バインディングがありません。Pages の Bindings で変数名 DB を設定してください。",
+      },
+      503,
+    );
+  }
+
+  try {
+    await ensureSchema(c.env.DB);
+    const row = await c.env.DB.prepare(
+      "SELECT COUNT(*) AS count FROM config WHERE key = ?",
+    )
+      .bind(QUESTIONS_KEY)
+      .first();
+    return c.json({
+      ok: true,
+      db: "connected",
+      schema: "ready",
+      seeded: Number(row?.count ?? 0) > 0,
+    });
+  } catch (error) {
+    console.error("ヘルスチェックに失敗しました", error);
+    return c.json(
+      {
+        ok: false,
+        db: "error",
+        message:
+          "D1 に接続できませんでした。バインディング名が DB か、データベースが存在するか確認してください。",
+      },
+      503,
+    );
+  }
+});
+
+app.use("/api/*", async (c, next) => {
+  if (!c.env.DB) {
+    return jsonError(
+      c,
+      503,
+      "D1 バインディングがありません。Pages の Bindings で変数名 DB を設定してください。",
+    );
+  }
+
+  try {
+    await ensureSchema(c.env.DB);
+  } catch (error) {
+    console.error("D1 の初期化に失敗しました", error);
+    return jsonError(
+      c,
+      503,
+      "データベースに接続できませんでした。D1 のバインディング名が DB か確認してください。",
+    );
+  }
+
+  await next();
+});
 
 app.get("/api/questions", async (c) => {
   const questions = (await getQuestions(c.env.DB)).filter(
