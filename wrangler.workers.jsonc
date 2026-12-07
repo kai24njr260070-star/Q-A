@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "q-a",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "database_id": "7d1e1127-17e7-4dc9-9b41-f52624f64829",
       "migrations_dir": "migrations"
     }
   ],
