@@ -2026,7 +2026,7 @@ var DEFAULT_QUESTIONS = [
     "text": "N\u4E2D\u3067\u306E\u4E00\u756A\u306E\u601D\u3044\u51FA\u306F\uFF1F",
     "answerType": "text",
     "active": true,
-    "answerPlaceholder": "\u4F8B\uFF1A\u4F53\u80B2\u796D\u306E\u30EA\u30EC\u30FC",
+    "answerPlaceholder": "\u4F8B\uFF1A\u30AD\u30E3\u30F3\u30D5\u30A7\u30B9\u3001\u30D5\u30A3\u30FC\u30EB\u30C9\u30EF\u30FC\u30AF\u3001\u8857\u6B69\u304D",
     "options": [],
     "reason": {
       "enabled": true,
@@ -2068,13 +2068,14 @@ var DEFAULT_QUESTIONS = [
   {
     "id": "q_ycp_want",
     "text": "YCP\u751F\u5F92\u304C\u4E00\u756A\u6B32\u3057\u3044\u3082\u306E\u306F\uFF1F",
-    "answerType": "choice",
-    "active": false,
+    "answerType": "text",
+    "active": true,
+    "answerPlaceholder": "\u4F8B\uFF1A\u304A\u91D1\u3001\u6642\u9593\u3001\u53CB\u60C5",
     "options": [],
     "reason": {
       "enabled": true,
-      "label": "\u9078\u3093\u3060\u7406\u7531",
-      "placeholder": "\u9078\u3093\u3060\u7406\u7531\uFF08\u4EFB\u610F\uFF09",
+      "label": "\u7406\u7531",
+      "placeholder": "\u7B54\u3048\u305F\u7406\u7531\uFF08\u4EFB\u610F\uFF09",
       "required": false
     }
   },
@@ -2555,7 +2556,7 @@ app.use("*", async (c, next) => {
     c.header(key, value);
   }
 });
-app.use("/api/admin/*", async (c, next) => {
+app.use("/api/*", async (c, next) => {
   if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
     const origin = c.req.header("Origin");
     if (origin) {
@@ -2779,20 +2780,29 @@ app.post("/api/sessions/:id/complete", async (c) => {
   if (response.completed_at) {
     return c.json({ ok: true, completed: true });
   }
-  const countRow = await c.env.DB.prepare(
-    "SELECT COUNT(*) AS count FROM answers WHERE response_id = ?"
-  ).bind(id).first();
-  const answeredCount = Number(countRow?.count ?? 0);
-  if (answeredCount < response.question_count) {
+  const activeQuestions = (await getQuestions(c.env.DB)).filter(
+    (question) => question.active !== false
+  );
+  const activeIds = new Set(activeQuestions.map((question) => question.id));
+  const answerRows = await c.env.DB.prepare(
+    "SELECT question_id FROM answers WHERE response_id = ?"
+  ).bind(id).all();
+  const answeredIds = new Set(
+    answerRows.results.map((row) => row.question_id).filter((questionId) => activeIds.has(questionId))
+  );
+  const unansweredCount = activeQuestions.filter(
+    (question) => !answeredIds.has(question.id)
+  ).length;
+  if (unansweredCount > 0) {
     return jsonError(
       c,
       400,
-      `\u672A\u56DE\u7B54\u306E\u8CEA\u554F\u304C\u3042\u308A\u307E\u3059\uFF08${answeredCount}/${response.question_count}\uFF09\u3002`
+      `\u672A\u56DE\u7B54\u306E\u8CEA\u554F\u304C\u3042\u308A\u307E\u3059\uFF08${activeQuestions.length - unansweredCount}/${activeQuestions.length}\uFF09\u3002`
     );
   }
   await c.env.DB.prepare(
-    "UPDATE responses SET completed_at = ? WHERE id = ? AND completed_at IS NULL"
-  ).bind(nowIso(), id).run();
+    "UPDATE responses SET completed_at = ?, question_count = ? WHERE id = ? AND completed_at IS NULL"
+  ).bind(nowIso(), activeQuestions.length, id).run();
   return c.json({ ok: true, completed: true });
 });
 app.post("/api/admin/login", async (c) => {

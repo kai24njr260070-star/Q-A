@@ -592,7 +592,11 @@ app.use("*", async (c, next) => {
   }
 });
 
-app.use("/api/admin/*", async (c, next) => {
+/*
+ * 更新系の API は同一オリジンからのリクエストだけを受け付ける（CSRF 対策）。
+ * 公開 API も、他サイトからの大量投稿を防ぐためにここで検証する。
+ */
+app.use("/api/*", async (c, next) => {
   if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
     const origin = c.req.header("Origin");
     if (origin) {
@@ -875,25 +879,43 @@ app.post("/api/sessions/:id/complete", async (c) => {
     return c.json({ ok: true, completed: true });
   }
 
-  const countRow = await c.env.DB.prepare(
-    "SELECT COUNT(*) AS count FROM answers WHERE response_id = ?",
+  /*
+   * 質問は管理画面で追加・削除されることがあるため、開始時の質問数ではなく
+   * 現在公開中の質問に対して回答がそろっているかで判定する。
+   */
+  const activeQuestions = (await getQuestions(c.env.DB)).filter(
+    (question) => question.active !== false,
+  );
+  const activeIds = new Set(activeQuestions.map((question) => question.id));
+
+  const answerRows = await c.env.DB.prepare(
+    "SELECT question_id FROM answers WHERE response_id = ?",
   )
     .bind(id)
-    .first();
-  const answeredCount = Number(countRow?.count ?? 0);
+    .all();
 
-  if (answeredCount < response.question_count) {
+  const answeredIds = new Set(
+    answerRows.results
+      .map((row) => row.question_id)
+      .filter((questionId) => activeIds.has(questionId)),
+  );
+
+  const unansweredCount = activeQuestions.filter(
+    (question) => !answeredIds.has(question.id),
+  ).length;
+
+  if (unansweredCount > 0) {
     return jsonError(
       c,
       400,
-      `未回答の質問があります（${answeredCount}/${response.question_count}）。`,
+      `未回答の質問があります（${activeQuestions.length - unansweredCount}/${activeQuestions.length}）。`,
     );
   }
 
   await c.env.DB.prepare(
-    "UPDATE responses SET completed_at = ? WHERE id = ? AND completed_at IS NULL",
+    "UPDATE responses SET completed_at = ?, question_count = ? WHERE id = ? AND completed_at IS NULL",
   )
-    .bind(nowIso(), id)
+    .bind(nowIso(), activeQuestions.length, id)
     .run();
 
   return c.json({ ok: true, completed: true });

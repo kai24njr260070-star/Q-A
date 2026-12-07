@@ -23,7 +23,7 @@ export const DEFAULT_QUESTIONS = [
     "text": "N中での一番の思い出は？",
     "answerType": "text",
     "active": true,
-    "answerPlaceholder": "例：体育祭のリレー",
+    "answerPlaceholder": "例：キャンフェス、フィールドワーク、街歩き",
     "options": [],
     "reason": {
       "enabled": true,
@@ -65,13 +65,14 @@ export const DEFAULT_QUESTIONS = [
   {
     "id": "q_ycp_want",
     "text": "YCP生徒が一番欲しいものは？",
-    "answerType": "choice",
-    "active": false,
+    "answerType": "text",
+    "active": true,
+    "answerPlaceholder": "例：お金、時間、友情",
     "options": [],
     "reason": {
       "enabled": true,
-      "label": "選んだ理由",
-      "placeholder": "選んだ理由（任意）",
+      "label": "理由",
+      "placeholder": "答えた理由（任意）",
       "required": false
     }
   },
