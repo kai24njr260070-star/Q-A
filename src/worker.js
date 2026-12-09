@@ -29,8 +29,8 @@ const SECURITY_HEADERS = {
 
 class ValidationError extends Error {}
 
-function jsonError(c, status, message) {
-  return c.json({ error: message }, status);
+function jsonError(c, status, message, code) {
+  return c.json(code ? { error: message, code } : { error: message }, status);
 }
 
 async function readJson(c) {
@@ -693,7 +693,12 @@ app.post("/api/sessions", async (c) => {
     (question) => question.active !== false,
   );
   if (questions.length === 0) {
-    return jsonError(c, 409, "現在、回答できる質問がありません。");
+    return jsonError(
+      c,
+      409,
+      "現在、回答できる質問がありません。",
+      "no_questions",
+    );
   }
 
   const id = crypto.randomUUID();
@@ -765,7 +770,12 @@ app.post("/api/sessions/:id/answers", async (c) => {
   const questions = await getQuestions(c.env.DB);
   const question = questions.find((item) => item.id === questionId);
   if (!question || question.active === false) {
-    return jsonError(c, 400, "この質問は現在回答できません。");
+    return jsonError(
+      c,
+      400,
+      "この質問は現在回答できません。",
+      "question_unavailable",
+    );
   }
 
   let optionId = null;

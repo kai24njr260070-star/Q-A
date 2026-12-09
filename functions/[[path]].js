@@ -2145,8 +2145,8 @@ var SECURITY_HEADERS = {
 };
 var ValidationError = class extends Error {
 };
-function jsonError(c, status, message) {
-  return c.json({ error: message }, status);
+function jsonError(c, status, message, code) {
+  return c.json(code ? { error: message, code } : { error: message }, status);
 }
 async function readJson(c) {
   try {
@@ -2638,7 +2638,12 @@ app.post("/api/sessions", async (c) => {
     (question) => question.active !== false
   );
   if (questions.length === 0) {
-    return jsonError(c, 409, "\u73FE\u5728\u3001\u56DE\u7B54\u3067\u304D\u308B\u8CEA\u554F\u304C\u3042\u308A\u307E\u305B\u3093\u3002");
+    return jsonError(
+      c,
+      409,
+      "\u73FE\u5728\u3001\u56DE\u7B54\u3067\u304D\u308B\u8CEA\u554F\u304C\u3042\u308A\u307E\u305B\u3093\u3002",
+      "no_questions"
+    );
   }
   const id = crypto.randomUUID();
   const startedAt = nowIso();
@@ -2693,7 +2698,12 @@ app.post("/api/sessions/:id/answers", async (c) => {
   const questions = await getQuestions(c.env.DB);
   const question = questions.find((item) => item.id === questionId);
   if (!question || question.active === false) {
-    return jsonError(c, 400, "\u3053\u306E\u8CEA\u554F\u306F\u73FE\u5728\u56DE\u7B54\u3067\u304D\u307E\u305B\u3093\u3002");
+    return jsonError(
+      c,
+      400,
+      "\u3053\u306E\u8CEA\u554F\u306F\u73FE\u5728\u56DE\u7B54\u3067\u304D\u307E\u305B\u3093\u3002",
+      "question_unavailable"
+    );
   }
   let optionId = null;
   let answerText = null;

@@ -11,6 +11,7 @@ const el = {
   questionCount: document.getElementById("question-count"),
   estimatedTime: document.getElementById("estimated-time"),
   emptyNotice: document.getElementById("empty-notice"),
+  metaRow: document.getElementById("meta-row"),
   startButton: document.getElementById("start-button"),
   startButtonLabel: document.getElementById("start-button-label"),
   resumeBanner: document.getElementById("resume-banner"),
@@ -81,9 +82,19 @@ async function api(path, options = {}) {
   if (!response.ok) {
     const error = new Error(data?.error || "通信に失敗しました。");
     error.status = response.status;
+    if (data?.code) error.code = data.code;
     throw error;
   }
   return data;
+}
+
+async function refreshQuestions() {
+  try {
+    const data = await api("/api/questions");
+    state.questions = Array.isArray(data.questions) ? data.questions : [];
+  } catch {
+    // 取得できない場合は今の状態のままにする
+  }
 }
 
 function showToast(message, type = "error") {
@@ -221,6 +232,7 @@ function renderStartMeta() {
 
   if (count === 0) {
     el.estimatedTime.textContent = "--";
+    if (el.metaRow) el.metaRow.hidden = true;
     el.emptyNotice.hidden = false;
     el.startButton.disabled = true;
     el.startButtonLabel.textContent = "ただいま準備中";
@@ -228,6 +240,7 @@ function renderStartMeta() {
     return;
   }
 
+  if (el.metaRow) el.metaRow.hidden = false;
   el.emptyNotice.hidden = true;
   el.startButton.disabled = false;
   el.startButton.removeAttribute("aria-disabled");
@@ -385,6 +398,15 @@ async function startSurvey() {
     showScreen("question");
     renderQuestion(true);
   } catch (error) {
+    /* 質問がすべて削除された場合は、エラーではなく「準備中」の表示に戻す */
+    if (error.code === "no_questions" || error.status === 409) {
+      clearStoredSession();
+      await refreshQuestions();
+      renderStartMeta();
+      showScreen("start");
+      return;
+    }
+
     showToast(error.message || "回答を開始できませんでした。");
     el.startButton.disabled = false;
     el.startButtonLabel.textContent = "スタート";
@@ -719,6 +741,18 @@ async function submitCurrentAnswer(retried = false) {
     }
 
     /*
+     * 回答中の質問が管理画面で削除された場合は、エラーを出さずに
+     * スタート画面へ戻して最新の質問を読み直す。
+     */
+    if (error.code === "question_unavailable") {
+      clearStoredSession();
+      await refreshQuestions();
+      resetToStart();
+      showToast("質問が更新されました。最初から回答してください。");
+      return;
+    }
+
+    /*
      * セッションが見つからない（404）場合は、新しいセッションを開始して
      * 同じ回答をそのまま保存し直す。エラー画面で止まらないようにする。
      */
@@ -737,7 +771,14 @@ async function submitCurrentAnswer(retried = false) {
         renderQuestion(false);
         await submitCurrentAnswer(true);
         return;
-      } catch {
+      } catch (inner) {
+        if (inner.code === "no_questions" || inner.status === 409) {
+          clearStoredSession();
+          await refreshQuestions();
+          resetToStart();
+          showToast("アンケートは現在準備中です。しばらくお待ちください。");
+          return;
+        }
         showAnswerError(
           "回答を保存できませんでした。ページを再読み込みしてください。",
         );
